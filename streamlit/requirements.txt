@@ -1,0 +1,24 @@
+# Requisitos principales
+streamlit>=1.39.0
+pandas>=2.2.2
+numpy>=1.26.4
+plotly>=5.24.0
+
+# Librería de Conexión a Supabase (reemplaza a psycopg2)
+supabase>=2.5.0  # Usamos el SDK oficial de Python
+
+# Librerías de Reportes y Exportaciones
+reportlab>=4.2.2
+openpyxl>=3.1.5
+plotly-express>=0.4.1
+kaleido>=0.2.1 
+
+# Dependencias de compatibilidad
+Pillow>=10.3.0
+
+# Dependencias opcionales/recomendadas
+python-dateutil>=2.8.2
+pytz>=2023.3
+
+# NOTA: Se ha eliminado 'psycopg2-binary' ya que la conexión ahora usa 'supabase'.
+# Se eliminó 'requests' porque suele ser una dependencia implícita y no es un requisito directo.

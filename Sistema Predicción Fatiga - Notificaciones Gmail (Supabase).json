@@ -1,0 +1,314 @@
+{
+  "name": "Sistema Predicción Fatiga - Notificaciones Gmail (Supabase)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "562c1b7c-6f73-4780-a83a-d2803c7d1169",
+      "name": "Programar Verificación",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://kcooevaofevuhrrraobx.supabase.co/rest/v1/datos_fatiga?select=*,operadores(nombre,email,telefono),maquinaria(tipo,placa)",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb29ldmFvZmV2dWhycnJhb2J4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI5NjUyODAsImV4cCI6MjA3ODU0MTI4MH0.yEc6XlAVxeL2BD5mtdOSjTX_hcZcmdy25X0X1cZa6p8"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb29ldmFvZmV2dWhycnJhb2J4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI5NjUyODAsImV4cCI6MjA3ODU0MTI4MH0.yEc6XlAVxeL2BD5mtdOSjTX_hcZcmdy25X0X1cZa6p8"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "548343c0-d4b7-4e0a-9bba-8c862c849043",
+      "name": "Consultar Datos Fatiga Recientes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "has-data",
+              "leftValue": "={{$json.prediccion_fatiga}}",
+              "rightValue": "=ALTA",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "367884c4-49cb-4d18-9544-1672a0940527",
+              "leftValue": "={{$json.prediccion_fatiga}}",
+              "rightValue": "CRITICA",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "76e7afc4-6a1b-4b37-9a7f-23586d8f4767",
+      "name": "¿Hay datos críticos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Procesar datos de fatiga y generar alertas para Gmail - ADAPTADO PARA SUPABASE\nconst items = $input.all();\nconst resultados = [];\n\nfor (const item of items) {\n  const datos = item.json;\n  \n  // En Supabase, las relaciones vienen como objetos anidados\n  const operador = datos.operadores || {};\n  const maquinaria = datos.maquinaria || {};\n  \n  // Determinar tipo de alerta basado en predicción\n  let tipoAlerta = 'ADVERTENCIA';\n  let asunto = '';\n  let colorHeader = '';\n  \n  if (datos.prediccion_fatiga === 'ALTA') {\n    tipoAlerta = 'PELIGRO';\n    asunto = `🚨 ALERTA PELIGRO - Fatiga Alta Detectada - ${operador.nombre || 'Operador'}`;\n    colorHeader = '#ff8800';\n  } else if (datos.prediccion_fatiga === 'CRITICA') {\n    tipoAlerta = 'CRITICA';\n    asunto = `🚨🚨 ALERTA CRÍTICA - Fatiga Crítica - ${operador.nombre || 'Operador'}`;\n    colorHeader = '#ff4444';\n  }\n  \n  // Crear mensaje de email para el operador\n  const mensajeOperador = `\n<!DOCTYPE html>\n<html>\n<head>\n    <style>\n        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }\n        .header { background-color: ${colorHeader}; color: white; padding: 20px; border-radius: 5px; }\n        .content { padding: 20px; border: 1px solid #ddd; border-radius: 5px; margin: 10px 0; }\n        .alert-box { background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 5px; margin: 10px 0; }\n        .footer { font-size: 12px; color: #666; margin-top: 20px; }\n        .metric { background-color: #f9f9f9; padding: 10px; margin: 5px 0; border-left: 4px solid #007cba; }\n    </style>\n</head>\n<body>\n    <div class=\"header\">\n        <h1>🔔 Sistema de Gestión de Fatiga</h1>\n        <h2>Notificación de Alerta: ${tipoAlerta}</h2>\n    </div>\n    \n    <div class=\"content\">\n        <div class=\"alert-box\">\n            <h3>Hola ${operador.nombre || 'Operador'}</h3>\n            <p>Se ha detectado un nivel de fatiga ${tipoAlerta.toLowerCase()} en tu último registro.</p>\n        </div>\n        \n        <h3>📊 Tus Métricas Actuales:</h3>\n        <div class=\"metric\">\n            <strong>Nivel de Fatiga:</strong> ${datos.nivel_fatiga}/10<br>\n            <strong>Maquinaria:</strong> ${maquinaria.tipo || 'N/A'} (${maquinaria.placa || 'N/A'})<br>\n            <strong>Ritmo Cardíaco:</strong> ${datos.ritmo_cardiaco || 'N/A'} bpm<br>\n            <strong>Horas Trabajadas:</strong> ${datos.horas_trabajo || 'N/A'} horas<br>\n            ${datos.calidad_sueno ? `<strong>Calidad de Sueño:</strong> ${datos.calidad_sueno}/10<br>` : ''}\n            ${datos.nivel_estres ? `<strong>Nivel de Estrés:</strong> ${datos.nivel_estres}/10<br>` : ''}\n        </div>\n        \n        <h3>💡 Recomendaciones para tu seguridad:</h3>\n        <ul>\n            <li>Tomar un descanso inmediato</li>\n            <li>Hidratarse adecuadamente</li>\n            <li>Informar a tu supervisor sobre tu estado</li>\n            <li>No operar maquinaria si te sientes fatigado</li>\n            <li>Seguir los protocolos de seguridad establecidos</li>\n            ${tipoAlerta === 'CRITICA' ? '<li><strong>DETENER OPERACIONES INMEDIATAMENTE</strong></li>' : ''}\n        </ul>\n        \n        <p><strong>Recuerda:</strong> Tu bienestar es nuestra prioridad.</p>\n    </div>\n    \n    <div class=\"footer\">\n        <p><strong>Fecha de detección:</strong> ${new Date().toLocaleString('es-ES')}</p>\n        <p><em>Este es un mensaje automático del Sistema de Gestión de Fatiga.</em></p>\n        <p><em>Por favor no responder a este correo.</em></p>\n    </div>\n</body>\n</html>`;\n\n  resultados.push({\n    json: {\n      operador_id: datos.operador_id,\n      maquinaria_id: datos.maquinaria_id,\n      tipo_alerta: tipoAlerta,\n      mensaje: mensajeOperador,\n      nivel_fatiga: datos.nivel_fatiga,\n      fecha_alerta: new Date().toISOString(),\n      email_operador: operador.email, // Email del operador desde Supabase\n      asunto: asunto,\n      operador_nombre: operador.nombre,\n      maquinaria_tipo: maquinaria.tipo,\n      placa: maquinaria.placa,\n      prediccion_fatiga: datos.prediccion_fatiga\n    }\n  });\n}\n\nreturn resultados;"
+      },
+      "id": "03971947-f445-4f30-b420-7502c43f12fd",
+      "name": "Procesar Alertas para Email",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://kcooevaofevuhrrraobx.supabase.co/rest/v1/alertas_fatiga",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb29ldmFvZmV2dWhycnJhb2J4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI5NjUyODAsImV4cCI6MjA3ODU0MTI4MH0.yEc6XlAVxeL2BD5mtdOSjTX_hcZcmdy25X0X1cZa6p8"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb29ldmFvZmV2dWhycnJhb2J4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI5NjUyODAsImV4cCI6MjA3ODU0MTI4MH0.yEc6XlAVxeL2BD5mtdOSjTX_hcZcmdy25X0X1cZa6p8"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "operador_id",
+              "value": "={{ $json.operador_id }}"
+            },
+            {
+              "name": "maquinaria_id",
+              "value": "={{ $json.maquinaria_id }}"
+            },
+            {
+              "name": "tipo_alerta",
+              "value": "={{ $json.tipo_alerta }}"
+            },
+            {
+              "name": "mensaje",
+              "value": "={{ $json.mensaje }}"
+            },
+            {
+              "name": "nivel_fatiga",
+              "value": "={{ $json.nivel_fatiga }}"
+            },
+            {
+              "name": "fecha_alerta",
+              "value": "={{ $json.fecha_alerta }}"
+            },
+            {
+              "name": "leida",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "6856157a-05d6-40b7-9a44-65462f2cfed2",
+      "name": "Guardar Alertas en BD",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        848,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Log de ejecución exitosa\nconst items = $input.all();\n\nconsole.log('✅ Workflow de notificaciones Gmail ejecutado exitosamente');\nconsole.log(`📧 ${items.length} alertas procesadas`);\n\nfor (const item of items) {\n  console.log(`🔔 Email enviado a: ${item.json.operador_nombre}`);\n  console.log(`   - Email: ${item.json.email_operador}`);\n  console.log(`   - Tipo Alerta: ${item.json.tipo_alerta}`);\n  console.log(`   - Nivel Fatiga: ${item.json.nivel_fatiga}/10`);\n}\n\nreturn items;"
+      },
+      "id": "53c99490-2f7d-4a19-98b3-734f23d4825e",
+      "name": "Log Ejecución Exitosa",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Log cuando no hay datos críticos\nconsole.log('ℹ️ No se encontraron datos críticos de fatiga en la última hora');\nconsole.log('✅ Todos los operadores están en niveles seguros');\nconsole.log('🕒 Próxima verificación en 1 minuto');\n\nreturn $input.all();"
+      },
+      "id": "6b311385-29b0-4c92-a9da-f70c8968472d",
+      "name": "Log Sin Datos Críticos",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        640,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email_operador }}",
+        "subject": "={{ $json.asunto }}",
+        "message": "={{ $json.mensaje }}",
+        "options": {}
+      },
+      "id": "a4f95917-bf9f-413c-8413-b65c62edd80e",
+      "name": "Enviar Email al Operador",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        0
+      ],
+      "webhookId": "885317a0-79ef-4254-b46e-17bd31bd2afc",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "X7E4KvooukcFOuBh",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Consultar Datos Fatiga Recientes": {
+      "main": [
+        [
+          {
+            "node": "¿Hay datos críticos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay datos críticos?": {
+      "main": [
+        [
+          {
+            "node": "Procesar Alertas para Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Sin Datos Críticos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Alertas para Email": {
+      "main": [
+        [
+          {
+            "node": "Guardar Alertas en BD",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Enviar Email al Operador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Alertas en BD": {
+      "main": [
+        []
+      ]
+    },
+    "Programar Verificación": {
+      "main": [
+        [
+          {
+            "node": "Consultar Datos Fatiga Recientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Email al Operador": {
+      "main": [
+        [
+          {
+            "node": "Log Ejecución Exitosa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a42f8d1d-76e2-4c22-b3c4-7a0e5b572a5a",
+  "meta": {
+    "instanceId": "ac64a9837fce5e0e43f9b5fe524c1f6577c0dee280245c221da168553266f63e"
+  },
+  "id": "5mnu5ezk7nBWmjai",
+  "tags": []
+}
